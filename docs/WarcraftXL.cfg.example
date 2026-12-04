@@ -16,6 +16,13 @@
 # Mirror every line to OutputDebugString (default: on when a debugger is attached).
 #WXL_LOG_DEBUGSTRING=0
 
+# ----------------------------------------------------------------------------- Detours
+# The other threads are frozen while a detour is written. 1: this process's threads, found with NtGetNextThread.
+# 0: MinHook's own way, a Toolhelp snapshot of every thread of the system walked each time (tens of milliseconds for
+# each interceptor an extension attaches, on a system with thousands of threads). The log tells which one runs, and
+# what each extension's detours took to enable.
+#WXL_HOOK_FAST_FREEZE=1
+
 # ----------------------------------------------------------------------------- Storage
 # A log line for every file a provider served or a transform reshaped.
 #WXL_STORAGE_LOGS=0

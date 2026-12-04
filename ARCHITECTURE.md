@@ -60,7 +60,9 @@ Take `OnUpdate`, raised once per frame:
    `events::Emit<Event::OnUpdate>(UpdateArgs{ dt, timeMs })`.
 2. **Hook.** `hookpoints::Attach` finds the address in `HookPoints.def` and calls `hook::Install`.
    Every party on one address forms a chain (`src/engine/hook/Hook.cpp`); MinHook jumps to a small
-   thunk, `jmp [head]`, so links can be added or removed while the game runs.
+   thunk, `jmp [head]`, so links can be added or removed while the game runs. The other threads are
+   frozen while an address is patched: this process's, found with `NtGetNextThread`
+   (`WXL_HOOK_FAST_FREEZE`), not MinHook's snapshot of every thread of the system.
 3. **Bus.** `Emit` walks the event's connections (`src/engine/events/Event.cpp`) in priority order,
    then connection order. A connection made during a walk is called from the next emit; one ended
    during a walk is skipped and released after it. Connections about one object (a subject) are kept
@@ -187,7 +189,7 @@ A new event is a new seam: a detour on a client function that raises a new row o
 
 ## Checks
 
-`ctest` (under wine from Linux): `loader`, `guard`, `objects`, `bus`, `patch`, `settings`, `storage`,
+`ctest` (under wine from Linux): `loader`, `guard`, `hook-freeze`, `objects`, `bus`, `patch`, `settings`, `storage`,
 `seams`, `bench`, and `hookpoints-generated` when built with an SDK working copy. `bench` prints the
 cost of one dispatch through the bus, a hook chain, an interceptor, an `On` handler, a signal, an
 `Extension` override, an extension's log line and a walk of the settings, and fails if any of them

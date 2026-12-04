@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "engine/hook/Hook.hpp"
+#include "common/Config.hpp"
 #include "common/Log.hpp"
 #include "runtime/Owners.hpp"
 
@@ -129,6 +130,25 @@ namespace wxl::hook
             Relink(chain);
             return true;
         }
+
+        Cost g_cost;
+
+        int64_t Ticks()
+        {
+            LARGE_INTEGER now{};
+            QueryPerformanceCounter(&now);
+            return now.QuadPart;
+        }
+
+        double MsSince(int64_t start)
+        {
+            static const double perMs = [] {
+                LARGE_INTEGER frequency{};
+                QueryPerformanceFrequency(&frequency);
+                return double(frequency.QuadPart) / 1000.0;
+            }();
+            return double(Ticks() - start) / perMs;
+        }
     }
 
     bool Init()
@@ -139,7 +159,33 @@ namespace wxl::hook
             WLOG_ERROR("hook: MH_Initialize failed (%s)", MH_StatusToString(status));
             return false;
         }
+
+        // MinHook freezes the other threads at each enable that has an address to patch. Its own way finds them in a
+        // Toolhelp snapshot of every thread of the system: a time that follows the system's thread count, paid again
+        // by each interceptor attached (ApiInterceptAttach enables at once).
+        const bool asked = config::Env("WXL_HOOK_FAST_FREEZE", true);
+        if (SetFastFreeze(asked))
+            WLOG_INFO("hook: the threads frozen while a detour is written are found with NtGetNextThread, this "
+                      "process's only (WXL_HOOK_FAST_FREEZE=1; 0: a Toolhelp snapshot of every thread of the system, "
+                      "walked at each enable)");
+        else if (asked)
+            WLOG_WARN("hook: NtGetNextThread is not in this system: the threads frozen while a detour is written are "
+                      "found in a Toolhelp snapshot of every thread of the system, walked at each enable");
+        else
+            WLOG_INFO("hook: the threads frozen while a detour is written are found in a Toolhelp snapshot of every "
+                      "thread of the system, walked at each enable (WXL_HOOK_FAST_FREEZE=0; 1: this process's only, "
+                      "with NtGetNextThread)");
         return true;
+    }
+
+    bool SetFastFreeze(bool fast)
+    {
+        if (!fast)
+        {
+            MH_SetThreadFreezeMethod(MH_FREEZE_METHOD_ORIGINAL);
+            return false;
+        }
+        return MH_SetThreadFreezeMethod(MH_FREEZE_METHOD_FAST_UNDOCUMENTED) == MH_OK;
     }
 
     bool Install(const char* name, void* target, void* detour, void** original, int priority, bool resident)
@@ -159,6 +205,7 @@ namespace wxl::hook
 
         chain.links.insert(at, Link{name, detour, original, priority, runtime::owners::Current(), resident});
         Relink(chain);
+        ++g_cost.attached;
 
         WLOG_DEBUG("hook: installed '%s' @0x%p (%zu on this address)", name, target,
                    chain.links.size());
@@ -191,14 +238,24 @@ namespace wxl::hook
 
     bool EnableAll()
     {
-        bool patched = true;
+        const int64_t start      = Ticks();
+        uint32_t      patchedNow = 0;
+        bool          patched    = true;
         for (Chain& chain : Chains())
         {
-            if (chain.links.empty()) continue;
-            if (!Patch(chain)) patched = false;
+            if (chain.links.empty() || chain.patched) continue;
+            if (Patch(chain)) ++patchedNow;
+            else patched = false;
         }
 
+        // MinHook freezes the threads only when a hook is not enabled yet: one made just above.
         MH_STATUS status = MH_EnableHook(MH_ALL_HOOKS);
+        ++g_cost.passes;
+        g_cost.patched += patchedNow;
+        g_cost.freezes += patchedNow ? 1 : 0;
+        g_cost.ms += MsSince(start);
+        if (patchedNow)
+            WLOG_DEBUG("hook: %u address(es) patched and enabled in %.2f ms", patchedNow, MsSince(start));
         if (status != MH_OK)
         {
             WLOG_ERROR("hook: enable all failed (%s)", MH_StatusToString(status));
@@ -206,4 +263,6 @@ namespace wxl::hook
         }
         return patched;
     }
+
+    Cost Costs() { return g_cost; }
 }

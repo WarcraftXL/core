@@ -78,9 +78,23 @@ typedef struct _HOOK_ENTRY
 typedef struct _FROZEN_THREADS
 {
     LPDWORD pItems;         // Data heap
+    LPHANDLE pHandles;      // Data heap of FreezeProcessThreads(): the threads
+                            // it suspended, their handles kept open
     UINT    capacity;       // Size of allocated data heap, items
     UINT    size;           // Actual number of data items
 } FROZEN_THREADS, *PFROZEN_THREADS;
+
+// NtGetNextThread (ntdll, Windows Vista and later): opens the thread that
+// follows hThread (NULL: the first) in the kernel's list of a process's threads.
+typedef LONG (NTAPI *NT_GET_NEXT_THREAD)(
+    HANDLE hProcess, HANDLE hThread, ACCESS_MASK desiredAccess,
+    ULONG handleAttributes, ULONG flags, PHANDLE phNextThread);
+
+// GetThreadId (kernel32, Windows Vista and later).
+typedef DWORD (WINAPI *GET_THREAD_ID)(HANDLE hThread);
+
+// What NtGetNextThread answers past the last thread (STATUS_NO_MORE_ENTRIES).
+#define NT_STATUS_NO_MORE_ENTRIES ((LONG)0x8000001AL)
 
 //-------------------------------------------------------------------------
 // Global Variables:
@@ -91,6 +105,11 @@ static volatile LONG g_isLocked = FALSE;
 
 // Private heap handle. If not NULL, this library is initialized.
 static HANDLE g_hHeap = NULL;
+
+// Both set: MH_FREEZE_METHOD_FAST_UNDOCUMENTED. Resolved when the method is
+// set, never while threads are suspended (one of them may hold the loader lock).
+static NT_GET_NEXT_THREAD g_pNtGetNextThread = NULL;
+static GET_THREAD_ID      g_pGetThreadId     = NULL;
 
 // Hook entries.
 static struct
@@ -325,13 +344,107 @@ static BOOL EnumerateThreads(PFROZEN_THREADS pThreads)
 }
 
 //-------------------------------------------------------------------------
+// MH_FREEZE_METHOD_FAST_UNDOCUMENTED: suspends the other threads of this
+// process as NtGetNextThread reaches them. A thread created meanwhile joins the
+// end of the process's list, so the walk reaches it before it ends. FALSE when
+// the walk could not be completed: every thread is resumed, nothing is kept.
+static BOOL FreezeProcessThreads(PFROZEN_THREADS pThreads, UINT pos, UINT action)
+{
+    HANDLE hProcess = GetCurrentProcess();
+    DWORD  self     = GetCurrentThreadId();
+    HANDLE hThread  = NULL;     // The walk's position.
+    BOOL   kept     = FALSE;    // hThread is in pHandles: closed by Unfreeze().
+    BOOL   complete = FALSE;
+    UINT   i;
+
+    for (;;)
+    {
+        HANDLE hNext  = NULL;
+        DWORD  threadId;
+        LONG   status = g_pNtGetNextThread(hProcess, hThread, THREAD_ACCESS, 0, 0, &hNext);
+
+        if (hThread != NULL && !kept)
+            CloseHandle(hThread);
+        hThread = NULL;
+
+        if (status < 0)
+        {
+            complete = (status == NT_STATUS_NO_MORE_ENTRIES);
+            break;
+        }
+
+        hThread = hNext;
+        kept    = FALSE;
+
+        threadId = g_pGetThreadId(hThread);
+        if (threadId == 0)
+            break;      // Not known to be another thread: never suspended.
+        if (threadId == self)
+            continue;
+
+        // Its place is made before it is suspended (the private heap: no
+        // suspended thread holds its lock).
+        if (pThreads->size >= pThreads->capacity)
+        {
+            UINT     capacity = pThreads->capacity ? pThreads->capacity * 2 : INITIAL_THREAD_CAPACITY;
+            LPHANDLE p;
+            if (pThreads->pHandles == NULL)
+                p = (LPHANDLE)HeapAlloc(g_hHeap, 0, capacity * sizeof(HANDLE));
+            else
+                p = (LPHANDLE)HeapReAlloc(g_hHeap, 0, pThreads->pHandles, capacity * sizeof(HANDLE));
+            if (p == NULL)
+                break;
+
+            pThreads->pHandles = p;
+            pThreads->capacity = capacity;
+        }
+
+        // A thread that is exiting refuses: it runs no more code of a target.
+        if (SuspendThread(hThread) == 0xFFFFFFFF)
+            continue;
+
+        ProcessThreadIPs(hThread, pos, action);
+        pThreads->pHandles[pThreads->size++] = hThread;
+        kept = TRUE;
+    }
+
+    if (hThread != NULL && !kept)
+        CloseHandle(hThread);
+
+    if (complete)
+        return TRUE;
+
+    for (i = 0; i < pThreads->size; ++i)
+    {
+        ResumeThread(pThreads->pHandles[i]);
+        CloseHandle(pThreads->pHandles[i]);
+    }
+    if (pThreads->pHandles != NULL)
+        HeapFree(g_hHeap, 0, pThreads->pHandles);
+
+    pThreads->pHandles = NULL;
+    pThreads->capacity = 0;
+    pThreads->size     = 0;
+
+    return FALSE;
+}
+
+//-------------------------------------------------------------------------
 static MH_STATUS Freeze(PFROZEN_THREADS pThreads, UINT pos, UINT action)
 {
     MH_STATUS status = MH_OK;
 
     pThreads->pItems   = NULL;
+    pThreads->pHandles = NULL;
     pThreads->capacity = 0;
     pThreads->size     = 0;
+
+    if (g_pNtGetNextThread != NULL && g_pGetThreadId != NULL
+        && FreezeProcessThreads(pThreads, pos, action))
+    {
+        return MH_OK;
+    }
+
     if (!EnumerateThreads(pThreads))
     {
         status = MH_ERROR_MEMORY_ALLOC;
@@ -368,7 +481,18 @@ static MH_STATUS Freeze(PFROZEN_THREADS pThreads, UINT pos, UINT action)
 //-------------------------------------------------------------------------
 static VOID Unfreeze(PFROZEN_THREADS pThreads)
 {
-    if (pThreads->pItems != NULL)
+    if (pThreads->pHandles != NULL)
+    {
+        UINT i;
+        for (i = 0; i < pThreads->size; ++i)
+        {
+            ResumeThread(pThreads->pHandles[i]);
+            CloseHandle(pThreads->pHandles[i]);
+        }
+
+        HeapFree(g_hHeap, 0, pThreads->pHandles);
+    }
+    else if (pThreads->pItems != NULL)
     {
         UINT i;
         for (i = 0; i < pThreads->size; ++i)
@@ -504,6 +628,40 @@ static VOID LeaveSpinLock(VOID)
     // generates a full memory barrier itself.
 
     InterlockedExchange(&g_isLocked, FALSE);
+}
+
+//-------------------------------------------------------------------------
+MH_STATUS WINAPI MH_SetThreadFreezeMethod(MH_THREAD_FREEZE_METHOD method)
+{
+    MH_STATUS          status           = MH_OK;
+    NT_GET_NEXT_THREAD pNtGetNextThread = NULL;
+    GET_THREAD_ID      pGetThreadId     = NULL;
+
+    if (method == MH_FREEZE_METHOD_FAST_UNDOCUMENTED)
+    {
+        // Both modules are in every process: nothing is loaded here.
+        HMODULE hNtdll    = GetModuleHandleW(L"ntdll.dll");
+        HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
+        if (hNtdll != NULL)
+            pNtGetNextThread = (NT_GET_NEXT_THREAD)GetProcAddress(hNtdll, "NtGetNextThread");
+        if (hKernel32 != NULL)
+            pGetThreadId = (GET_THREAD_ID)GetProcAddress(hKernel32, "GetThreadId");
+        if (pNtGetNextThread == NULL || pGetThreadId == NULL)
+            return MH_ERROR_FUNCTION_NOT_FOUND;
+    }
+    else if (method != MH_FREEZE_METHOD_ORIGINAL)
+    {
+        return MH_UNKNOWN;
+    }
+
+    EnterSpinLock();
+
+    g_pNtGetNextThread = pNtGetNextThread;
+    g_pGetThreadId     = pGetThreadId;
+
+    LeaveSpinLock();
+
+    return status;
 }
 
 //-------------------------------------------------------------------------

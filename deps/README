@@ -1,5 +1,7 @@
 Vendored third-party dependencies, built with the project (deps/CMakeLists.txt).
 
   minhook/   inline detour engine (BSD-2-Clause). Static library linked into WarcraftXL.dll.
+             Adds MH_SetThreadFreezeMethod (MinHook.h, hook.c): the threads to freeze are found with
+             NtGetNextThread instead of a Toolhelp snapshot of the whole system.
 
 Nothing else is external: the runtime and the patcher link the system libraries only.

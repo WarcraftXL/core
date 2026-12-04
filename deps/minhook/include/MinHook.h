@@ -83,6 +83,22 @@ typedef enum MH_STATUS
 }
 MH_STATUS;
 
+// How the other threads of the process are found before a hook is written.
+typedef enum MH_THREAD_FREEZE_METHOD
+{
+    // The original method: CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD), a
+    // snapshot of every thread of the system, walked entry by entry to keep
+    // those of this process. Its cost follows the system's thread count.
+    MH_FREEZE_METHOD_ORIGINAL = 0,
+
+    // NtGetNextThread (ntdll, Windows Vista and later, undocumented): the
+    // threads of this process only, each one opened as it is reached, and a
+    // thread created meanwhile is reached too. A freeze it cannot complete is
+    // done again with MH_FREEZE_METHOD_ORIGINAL.
+    MH_FREEZE_METHOD_FAST_UNDOCUMENTED
+}
+MH_THREAD_FREEZE_METHOD;
+
 // Can be passed as a parameter to MH_EnableHook, MH_DisableHook,
 // MH_QueueEnableHook or MH_QueueDisableHook.
 #define MH_ALL_HOOKS NULL
@@ -90,6 +106,12 @@ MH_STATUS;
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+    // Sets how the threads are found by every later enable and disable. May be
+    // called at any time, before MH_Initialize too. MH_ERROR_FUNCTION_NOT_FOUND
+    // when the system lacks what MH_FREEZE_METHOD_FAST_UNDOCUMENTED needs: the
+    // method is then left as it was.
+    MH_STATUS WINAPI MH_SetThreadFreezeMethod(MH_THREAD_FREEZE_METHOD method);
 
     // Initialize the MinHook library. You must call this function EXACTLY ONCE
     // at the beginning of your program.

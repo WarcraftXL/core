@@ -12,7 +12,14 @@ namespace wxl::hook
     /// Chain position: lower runs first, closer to the caller. Equal values keep install order.
     constexpr int kDefaultPriority = 0;
 
+    /// Starts MinHook and sets how the threads are frozen (WXL_HOOK_FAST_FREEZE, on by default), told once.
     bool Init();
+
+    /// How the other threads are found while a detour is written. Fast: this process's only, through
+    /// NtGetNextThread. Otherwise MinHook's own way: a Toolhelp snapshot of every thread of the system, walked at
+    /// each enable that has an address to patch. Answers whether the fast way is in use: false when asked off, or
+    /// when the system lacks it.
+    bool SetFastFreeze(bool fast);
 
     /// Registers a detour in its target's chain; `*original` is kept pointing at the next link. The
     /// address is patched at EnableAll, so a bad one is reported there. A resident link stays when its owner is
@@ -28,6 +35,17 @@ namespace wxl::hook
 
     /// Patches every chain registered since the last call and enables them all.
     bool EnableAll();
+
+    /// What the detours cost since the start.
+    struct Cost
+    {
+        uint32_t attached = 0; ///< links registered (Install)
+        uint32_t patched  = 0; ///< addresses patched
+        uint32_t passes   = 0; ///< EnableAll calls
+        uint32_t freezes  = 0; ///< the passes that had an address to patch: the threads are frozen once for each
+        double   ms       = 0; ///< spent in EnableAll
+    };
+    Cost Costs();
 
     /// Takes an extension's links out of their chains, its resident ones excepted; the others and the
     /// function are called as if they had never been there. Answers how many.

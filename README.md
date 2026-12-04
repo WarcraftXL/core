@@ -119,8 +119,8 @@ programs: set `CMAKE_CROSSCOMPILING_EMULATOR` to a wrapper that runs `wine <exe>
 configuring, and ctest runs them through it.
 </details>
 
-The tests cover the loader, fault isolation, objects, the event bus, patches, settings and the client
-seams; `bench` prints the cost of one dispatch and fails if one allocates per call.
+The tests cover the loader, fault isolation, the thread freeze of a detour, objects, the event bus, patches,
+settings and the client seams; `bench` prints the cost of one dispatch and fails if one allocates per call.
 
 ## 🩺 Troubleshooting
 

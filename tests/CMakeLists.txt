@@ -60,6 +60,16 @@ target_compile_definitions(wxl-guard-test PRIVATE ${WXL_DEFS})
 add_dependencies(wxl-guard-test wxl-test-faulty wxl-test-throws wxl-test-declines wxl-test-resident)
 add_test(NAME guard COMMAND wxl-guard-test "${CMAKE_CURRENT_BINARY_DIR}/built")
 
+# --- the thread freeze: detours enabled one address at a time under calling threads, both ways of finding them ---
+add_executable(wxl-hook-freeze-test
+    HookFreezeTest.cpp
+    "${PROJECT_SOURCE_DIR}/src/engine/hook/Hook.cpp"
+    "${PROJECT_SOURCE_DIR}/src/runtime/Owners.cpp")
+target_include_directories(wxl-hook-freeze-test PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PROJECT_SOURCE_DIR}/deps/minhook/include")
+target_link_libraries(wxl-hook-freeze-test PRIVATE wxl_common WarcraftXL::sdk minhook)
+target_compile_definitions(wxl-hook-freeze-test PRIVATE ${WXL_DEFS})
+add_test(NAME hook-freeze COMMAND wxl-hook-freeze-test)
+
 # --- the objects table over a fake object manager ----------------------------------------------
 add_executable(wxl-objects-test ObjectsTest.cpp "${PROJECT_SOURCE_DIR}/src/runtime/objects/Objects.cpp")
 target_include_directories(wxl-objects-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
