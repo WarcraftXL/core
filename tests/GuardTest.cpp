@@ -173,7 +173,8 @@ int main(int argc, char** argv)
     ApiPublish("test.target", 1, reinterpret_cast<void*>(&Target));
     ApiPublish("test.second", 1, reinterpret_cast<void*>(&Second));
 
-    const WXL_Api api = MakeApi();
+    // Static: the resident extension stays mapped and its DLL detach still reaches the table at process exit.
+    static const WXL_Api api = MakeApi();
     bool loaded = false;
     const owners::Id faulty = Load(built, "wxl-test-faulty", &api, &loaded);
     CHECK(faulty != owners::kCore && loaded && owners::Running(faulty));
