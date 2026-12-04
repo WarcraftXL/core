@@ -42,10 +42,11 @@ large-address flag to `Wow.exe`, and nothing else.
 ## Boot
 
 1. `DllMain` (`src/runtime/Main.cpp`) opens `Logs\wxl-core.log`, starts MinHook, and calls
-   `extensions::InstallLoader()`: it publishes the core's services and attaches the two seams that
+   `extensions::InstallLoader()`: it publishes the core's services and attaches the three seams that
    will load the extensions. Nothing is loaded yet: `LoadLibrary` is not allowed under the loader lock.
-2. The **Boot** features run (the Lua service, the device seam), then the hook batch is enabled.
-3. A thread of the core installs the storage detours, waits for the graphics device, runs the
+2. The storage detours are attached and the **Boot** features run (the Lua service, the device
+   seam), then the hook batch is enabled.
+3. A thread of the core waits for the graphics device, runs the
    **Normal** features (the other seams of `src/client/`), and enables the batch again.
 
 A feature is a function registered with `WXL_REGISTER_FEATURE(name, enabled, Install)`
@@ -118,11 +119,12 @@ The core's services: `wxl.storage` (`src/engine/storage/StorageService.cpp`), `w
 
 1. **Folder.** `Extensions\<folder>\<folder>.dll` with its `wxl.json`, in folder-name order.
 2. **Manifest** (`Manifest.cpp`, read before the DLL): `extension.abi` (the SDK version it was built
-   for: same major, minor no greater than the core's), `extension.load` (`"engine"`, the default, or
-   `"before-archives"`), `permissions.low_level`.
-3. **Stage.** `before-archives` extensions load when the client starts mounting its archives
-   (`OpenArchives`); the others at engine initialisation, or earlier when the client builds its
-   graphics device (`EnsureLoaded`). `OnExtensionsLoaded` follows.
+   for: same major, minor no greater than the core's), `extension.load` (`"engine"`, the default,
+   `"before-archives"` or `"startup"`), `permissions.low_level`.
+3. **Stage.** `startup` extensions load when the client's global initialisation starts
+   (`InitializeGlobal`), before it opens any archive; `before-archives` ones when it starts mounting
+   its archives (`OpenArchives`); the others at engine initialisation, or earlier when the client
+   builds its graphics device (`EnsureLoaded`). `OnExtensionsLoaded` follows.
 4. **Checks** (`Loader.cpp`): the exports `WXL_Query` and `WXL_Load`, the API version, the client
    build, the SDK version. A refusal is logged with its reason and leaves nothing loaded.
 5. **Load.** The extension becomes an owner (`owners::Add`), then `WXL_Load(&api)` runs under the

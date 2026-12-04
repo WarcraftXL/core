@@ -153,6 +153,7 @@ namespace
         CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "engine" } })").stage == mf::Stage::Engine);
         CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "before-archives" } })").stage
               == mf::Stage::BeforeArchives);
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "startup" } })").stage == mf::Stage::Startup);
         CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "early" } })").status == mf::Status::Invalid);
         CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": true } })").status == mf::Status::Invalid);
 

@@ -7,10 +7,25 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <string>
 
 namespace wxl::runtime::loader
 {
+    /// A moment of the load, to tell what each extension costs: the time, and the memory committed in the
+    /// process (the sum of every committed region).
+    struct Mark
+    {
+        int64_t  ticks     = 0;
+        uint64_t committed = 0;
+
+        static Mark Now();
+        /// Milliseconds from `earlier` to this one.
+        double MsSince(const Mark& earlier) const;
+        /// MiB committed between `earlier` and this one (negative when released).
+        double MiBSince(const Mark& earlier) const;
+    };
+
     struct Opened
     {
         HMODULE               module = nullptr;
@@ -19,6 +34,8 @@ namespace wxl::runtime::loader
         const char*           name   = nullptr;   ///< info->name, or the folder name
         std::string           version;            ///< extension.version of its manifest, empty when absent
         bool                  lowLevel = false;   ///< its manifest grants permissions.low_level
+        Mark                  beforeLibrary;      ///< just before LoadLibrary
+        Mark                  afterLibrary;       ///< just after it (the DLL mapped, its static initialisers run)
     };
 
     /// Reads <dir>\wxl.json, then loads <dir>\<folder>.dll and checks its WXL_Query; WXL_Load is not

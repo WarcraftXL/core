@@ -35,6 +35,7 @@ namespace wxl::runtime::manifest
     {
         Engine,         ///< "engine", the default: at engine initialisation, before the graphics device
         BeforeArchives, ///< "before-archives": before the client mounts its archives, ahead of the others
+        Startup,        ///< "startup": at the client's global initialisation, before it opens any archive
     };
 
     struct Manifest

@@ -33,11 +33,12 @@ namespace wxl::runtime::extensions
         /// The loader's place in the chains it shares: ahead of every other party.
         constexpr int kLoaderPriority = -0x40000000;
 
-        int g_loaded = 0; ///< extensions loaded, both stages
+        int g_loaded = 0; ///< extensions loaded, every stage
 
         /// Opens, checks and initialises one extension; false when it was refused or declined.
         bool LoadOne(const char* folder)
         {
+            const loader::Mark start = loader::Mark::Now();
             loader::Opened ext;
             if (!loader::Open(folder, std::string("Extensions\\") + folder, ext)) return false;
 
@@ -48,6 +49,7 @@ namespace wxl::runtime::extensions
                 return false;
             }
             if (ext.lowLevel) owners::GrantLowLevel(id);
+            const hook::Cost hooksBefore = hook::Costs();
             int loaded = 0;
             if (!owners::Run(id, "WXL_Load", [&] { loaded = ext.load(&Api()); })) return false;
             if (!loaded)
@@ -57,6 +59,23 @@ namespace wxl::runtime::extensions
                 return false;
             }
             WLOG_INFO("extensions: loaded '%s' %s", ext.name, ext.version.empty() ? "(no version)" : ext.version.c_str());
+            // What it cost: the DLL (mapping and static initialisers), then WXL_Load (OnStart, the hooks it attached).
+            const loader::Mark end = loader::Mark::Now();
+            WLOG_INFO("extensions: '%s' cost %.0f ms: LoadLibrary %.0f ms, %+.1f MiB; WXL_Load %.0f ms, %+.1f MiB; "
+                      "%.0f ms before LoadLibrary; committed now %.1f MiB",
+                      ext.name, end.MsSince(start), ext.afterLibrary.MsSince(ext.beforeLibrary),
+                      ext.afterLibrary.MiBSince(ext.beforeLibrary), end.MsSince(ext.afterLibrary),
+                      end.MiBSince(ext.afterLibrary), ext.beforeLibrary.MsSince(start),
+                      double(end.committed) / (1024.0 * 1024.0));
+            // The share of that taken by its detours: an interceptor attached is enabled at once, and the other threads
+            // are frozen each time an address is patched.
+            const hook::Cost hooks = hook::Costs();
+            if (hooks.attached != hooksBefore.attached || hooks.passes != hooksBefore.passes)
+                WLOG_INFO("extensions: '%s' detours: %u attached, %u addresses patched in %u freezes of the threads "
+                          "(%u enable passes), %.1f ms enabling them",
+                          ext.name, hooks.attached - hooksBefore.attached, hooks.patched - hooksBefore.patched,
+                          hooks.freezes - hooksBefore.freezes, hooks.passes - hooksBefore.passes,
+                          hooks.ms - hooksBefore.ms);
             return true;
         }
 
@@ -77,11 +96,22 @@ namespace wxl::runtime::extensions
             return folders;
         }
 
+        /// The stage's wording in the summary line of LoadStage.
+        const char* When(manifest::Stage stage)
+        {
+            switch (stage)
+            {
+            case manifest::Stage::Startup:        return "at startup";
+            case manifest::Stage::BeforeArchives: return "before the archives";
+            default:                              return "at engine start";
+            }
+        }
+
         /// Loads the extensions of one stage. A folder without its DLL is reported at the first stage;
         /// a manifest that cannot be read goes to the engine stage, where the loader refuses it.
         void LoadStage(manifest::Stage stage)
         {
-            const bool first  = stage == manifest::Stage::BeforeArchives;
+            const bool first  = stage == manifest::Stage::Startup;
             int        loaded = 0;
             for (const std::string& folder : Folders())
             {
@@ -96,10 +126,29 @@ namespace wxl::runtime::extensions
                 if (at == stage && LoadOne(folder.c_str())) ++loaded;
             }
             g_loaded += loaded;
-            if (loaded) WLOG_INFO("extensions: %d loaded %s", loaded, first ? "before the archives" : "at engine start");
+            if (loaded) WLOG_INFO("extensions: %d loaded %s", loaded, When(stage));
         }
 
         game::boot::EngineInitFn g_origEngineInit = nullptr;
+
+        /// InitializeGlobal (0x004067F0) answers in AL: CommonMain runs the message loop when it is set.
+        using InitializeGlobalFn = bool(__cdecl*)();
+        InitializeGlobalFn g_origInitializeGlobal = nullptr;
+
+        /// The client's global initialisation starts: Storm is up and the working folder is the game's
+        /// (CommonMain, SetPaths), and no archive is open yet (LoadCDKey opens the first one further in).
+        /// The startup stage loads, and what it attaches to this function runs in this same call.
+        bool __cdecl InitializeGlobalDetour()
+        {
+            static bool done = false;
+            if (!done)
+            {
+                done = true;
+                LoadStage(manifest::Stage::Startup);
+                hook::EnableAll();
+            }
+            return g_origInitializeGlobal();
+        }
 
         using InitializeWowConfigFn = void(__cdecl*)();
         InitializeWowConfigFn g_origInitializeWowConfig = nullptr;
@@ -132,6 +181,10 @@ namespace wxl::runtime::extensions
         loaded = true;
         LoadStage(manifest::Stage::Engine);
         hook::EnableAll();
+        const hook::Cost hooks = hook::Costs();
+        WLOG_INFO("extensions: detours in total: %u attached, %u addresses patched in %u freezes of the "
+                  "threads (%u enable passes), %.1f ms enabling them",
+                  hooks.attached, hooks.patched, hooks.freezes, hooks.passes, hooks.ms);
         const events::ExtensionsLoadedArgs args{ uint32_t(g_loaded) };
         events::Emit<events::Event::OnExtensionsLoaded>(args);
     }
@@ -149,8 +202,10 @@ namespace wxl::runtime::extensions
         settings::Publish();
         script::profiles::Publish();
 
-        const bool early = hookpoints::Attach("OpenArchives", &InitializeWowConfigDetour, &g_origInitializeWowConfig,
-                                              kLoaderPriority);
-        return hookpoints::Attach("InitializeEngineCallback", &EngineInitDetour, &g_origEngineInit) && early;
+        const bool startup = hookpoints::Attach("InitializeGlobal", &InitializeGlobalDetour, &g_origInitializeGlobal,
+                                                kLoaderPriority);
+        const bool early   = hookpoints::Attach("OpenArchives", &InitializeWowConfigDetour, &g_origInitializeWowConfig,
+                                                kLoaderPriority);
+        return hookpoints::Attach("InitializeEngineCallback", &EngineInitDetour, &g_origEngineInit) && early && startup;
     }
 }

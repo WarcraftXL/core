@@ -112,7 +112,8 @@ namespace wxl::runtime::manifest
             const bool isText = load->kind == Value::Kind::String;
             if (isText && load->text == "engine") m.stage = Stage::Engine;
             else if (isText && load->text == "before-archives") m.stage = Stage::BeforeArchives;
-            else return Invalid("has \"extension.load\" that is not \"engine\" or \"before-archives\"");
+            else if (isText && load->text == "startup") m.stage = Stage::Startup;
+            else return Invalid("has \"extension.load\" that is not \"engine\", \"before-archives\" or \"startup\"");
         }
         m.status = Status::Ok;
         return m;

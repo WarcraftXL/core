@@ -11,6 +11,38 @@
 
 namespace wxl::runtime::loader
 {
+    Mark Mark::Now()
+    {
+        Mark mark;
+        LARGE_INTEGER now{};
+        QueryPerformanceCounter(&now);
+        mark.ticks = now.QuadPart;
+        MEMORY_BASIC_INFORMATION region{};
+        for (uintptr_t at = 0; VirtualQuery(reinterpret_cast<const void*>(at), &region, sizeof region) == sizeof region;)
+        {
+            if (region.State == MEM_COMMIT) mark.committed += region.RegionSize;
+            const uintptr_t next = reinterpret_cast<uintptr_t>(region.BaseAddress) + region.RegionSize;
+            if (next <= at) break;
+            at = next;
+        }
+        return mark;
+    }
+
+    double Mark::MsSince(const Mark& earlier) const
+    {
+        static const double perMs = [] {
+            LARGE_INTEGER frequency{};
+            QueryPerformanceFrequency(&frequency);
+            return double(frequency.QuadPart) / 1000.0;
+        }();
+        return double(ticks - earlier.ticks) / perMs;
+    }
+
+    double Mark::MiBSince(const Mark& earlier) const
+    {
+        return (double(committed) - double(earlier.committed)) / (1024.0 * 1024.0);
+    }
+
     namespace
     {
         constexpr uint32_t kSdkMajorShift = 16; ///< WXL_PluginInfo::sdkVersion is major << 16 | minor
@@ -55,7 +87,9 @@ namespace wxl::runtime::loader
             WLOG_WARN("extensions: '%s' is named '%s' in its wxl.json", folder.c_str(), m.id.c_str());
 
         const std::string path = dir + "\\" + folder + ".dll";
+        const Mark beforeLibrary = Mark::Now();
         HMODULE module = LoadLibraryA(path.c_str());
+        const Mark afterLibrary = Mark::Now();
         if (!module)
             return Refuse(folder, reason, "%s could not be loaded (win32 %lu)", path.c_str(), GetLastError());
 
@@ -98,6 +132,8 @@ namespace wxl::runtime::loader
         out.name   = name;
         out.version  = m.version;
         out.lowLevel = m.lowLevel;
+        out.beforeLibrary = beforeLibrary;
+        out.afterLibrary  = afterLibrary;
         return true;
     }
 }

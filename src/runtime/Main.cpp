@@ -23,7 +23,6 @@ namespace
     /// features: they may read render state.
     DWORD WINAPI MainThread(LPVOID)
     {
-        wxl::storage::Install();
         for (int i = 0; i < kDeviceWaitTicks && !wxl::game::gx::RawDevice() && !wxl::game::gx::DeviceUpWithoutD3d9(); ++i)
             Sleep(kDeviceWaitMs);
 
@@ -35,8 +34,8 @@ namespace
 }
 
 /// Under the loader lock nothing may be loaded: the extensions load later, from the client's own
-/// startup (see InstallLoader). The Boot features (the Lua service, the device seam) are enabled now,
-/// before the client's code reaches them.
+/// startup (see InstallLoader). The storage detours and the Boot features (the Lua service, the device
+/// seam) are enabled now, before the client's code reaches them.
 BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
 {
     if (reason == DLL_PROCESS_DETACH) wxl::log::Close("wxl-core detaching");
@@ -47,6 +46,7 @@ BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
 
     wxl::hook::Init();
     wxl::runtime::extensions::InstallLoader();
+    wxl::storage::Install();
     wxl::hook::InstallRegisteredFeatures(wxl::hook::Phase::Boot);
     wxl::hook::EnableAll();
     CloseHandle(CreateThread(nullptr, 0, &MainThread, nullptr, 0, nullptr));
