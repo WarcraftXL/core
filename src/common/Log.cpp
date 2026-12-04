@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <share.h>
 
 namespace
 {
@@ -114,6 +115,23 @@ namespace
             return;
         }
     }
+
+    /// Renames the log of the preceding session beside the new one (`x.log` becomes `x.previous.log`),
+    /// replacing an older copy. A path that does not fit the buffer is left untouched.
+    void KeepPrevious(const char* path)
+    {
+        const size_t length = strnlen(path, MAX_PATH);
+        if (length >= MAX_PATH) return;
+        const char* dot = strrchr(path, '.');
+        const char* slash = strrchr(path, '\\');
+        const char* fwdSlash = strrchr(path, '/');
+        if (!slash || (fwdSlash && fwdSlash > slash)) slash = fwdSlash;
+        if (!dot || (slash && dot < slash)) dot = path + length;
+        char previous[MAX_PATH];
+        const size_t stem = size_t(dot - path);
+        if (_snprintf_s(previous, sizeof previous, _TRUNCATE, "%.*s.previous%s", int(stem), path, dot) < 0) return;
+        MoveFileExA(path, previous, MOVEFILE_REPLACE_EXISTING);
+    }
 }
 
 namespace wxl::log
@@ -123,7 +141,9 @@ namespace wxl::log
         std::lock_guard<std::mutex> lock(g_mutex);
         if (g_file || !path) return;
         MakeParent(path);
-        fopen_s(&g_file, path, "w");
+        KeepPrevious(path);
+        // Read and write sharing lets an external tool read the log while the process runs.
+        g_file = _fsopen(path, "w", _SH_DENYNO);
         if (g_file) setvbuf(g_file, nullptr, _IOFBF, kFileBuffer);
     }
 
