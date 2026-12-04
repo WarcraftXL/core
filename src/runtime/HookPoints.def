@@ -16,6 +16,7 @@ WXL_HOOK_POINT("CameraGetLineSegment", 0x004BF0F0)
 WXL_HOOK_POINT("CGCamera::CheckUnderwater", 0x005FE7B0)
 WXL_HOOK_POINT("CGCamera::SetView", 0x00603330)
 WXL_HOOK_POINT("CGCamera::UpdateCallback", 0x00607B00)
+WXL_HOOK_POINT("InitializeGlobal", 0x004067F0)
 
 // Archive and file I/O
 WXL_HOOK_POINT("SFile::OpenEx", 0x00424B50)
@@ -360,6 +361,8 @@ WXL_HOOK_POINT("UnitCombatLogSpellDamage", 0x00751C40)
 WXL_HOOK_POINT("UnitCombatLogSplitDamage", 0x00752DE0)
 WXL_HOOK_POINT("UnitCombatLogDamageShield", 0x00752C90)
 WXL_HOOK_POINT("CGChat::RecordChat", 0x004FDD80)
+WXL_HOOK_POINT("CGUnit_C::PlaySpellVisualKit_PlayAnims", 0x0073B140)
+WXL_HOOK_POINT("CGObject_C::PlaySpellVisualKit", 0x00745230)
 
 // Client data tables
 WXL_HOOK_POINT("WowClientDB_Common_MapRec::Load", 0x00648510)

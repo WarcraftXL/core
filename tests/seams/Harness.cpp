@@ -3,6 +3,7 @@
 
 #include "tests/seams/Harness.hpp"
 
+#include "engine/hook/Hook.hpp"
 #include "engine/hook/Registry.hpp"
 #include "runtime/HookPoints.hpp"
 #include "runtime/objects/Lifetime.hpp"
@@ -72,6 +73,16 @@ namespace wxl::hook
     void RegisterFeature(const char*, bool enabled, bool (*install)(), Phase)
     {
         if (enabled) harness::RegisterInstaller(install);
+    }
+}
+
+namespace wxl::hook
+{
+    /// A detour installed by address rather than by hook point name: recorded under its name the same way.
+    bool Install(const char* name, void*, void* detour, void** original, int, bool)
+    {
+        harness::g_points[name] = harness::Attached{ detour, original };
+        return true;
     }
 }
 
