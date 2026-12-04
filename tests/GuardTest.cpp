@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wxl-guard-test.exe: extensions that fault, throw or decline are disabled and their hooks taken back, resident
-// hooks excepted.
+// hooks excepted; a disabled extension's OnDeviceLost runs once more before its subscriptions go.
 
 #include "common/Log.hpp"
 #include "engine/events/Event.hpp"
@@ -136,6 +136,14 @@ namespace
         return all.find(text) != std::string::npos;
     }
 
+    /// What the loader registers first (client::frame::ReleaseDisabledOwner, without a device here).
+    int g_lastLostDevice = 0;
+    uint32_t LastDeviceLost(owners::Id owner)
+    {
+        const ev::DeviceResetArgs args{ &g_lastLostDevice, nullptr };
+        return ev::EmitToOwner(owner, ev::Event::OnDeviceLost, &args);
+    }
+
     void Tick()
     {
         ev::UpdateArgs update{ 0.016f, 1 };
@@ -156,6 +164,7 @@ int main(int argc, char** argv)
     const std::string logPath = built + "\\guard.log";
     wxl::log::Open(logPath.c_str());
 
+    owners::OnDisable("last OnDeviceLost", &LastDeviceLost);
     owners::OnDisable("subscriptions", &ev::DropOwner);
     owners::OnDisable("hooks", &wxl::hook::DropOwner, &wxl::hook::Resident);
     CHECK(wxl::hook::Init());
@@ -207,11 +216,26 @@ int main(int argc, char** argv)
     Tick();
     CHECK(*ticks == 2 && g_coreTicks == 2);
 
+    // A device lost while it runs: its OnDeviceLost once.
+    {
+        const ev::DeviceResetArgs lost{ &g_lastLostDevice, nullptr };
+        ev::Emit<ev::Event::OnDeviceLost>(lost);
+    }
+    CHECK(ticks[1] == 1);
+
     // Tick 3: the faulty extension reads through null. The core's handler, after it, still runs.
     Tick();
     CHECK(!owners::Running(faulty));
     CHECK(*ticks == 3 && g_coreTicks == 3);
     CHECK(owners::Current() == owners::kCore);
+    // Disabled: its OnDeviceLost called once more first (its device objects released), then taken back.
+    CHECK(ticks[1] == 2);
+    {
+        const ev::DeviceResetArgs lost{ &g_lastLostDevice, nullptr };
+        ev::Emit<ev::Event::OnDeviceLost>(lost);
+    }
+    CHECK(ticks[1] == 2);
+    CHECK(LastDeviceLost(faulty) == 0);
 
     // Taken back: no more ticks for it, and its detour (the head of the chain) is gone.
     Tick();

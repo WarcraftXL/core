@@ -46,6 +46,11 @@ namespace wxl::events
     /// are not called: its code is no longer run.
     uint32_t DropOwner(uint32_t owner);
 
+    /// Raises an event to one extension's own connections without a subject, under its guard, whether
+    /// it still runs or not: the last call Disable makes before it takes them back. Answers how many
+    /// were called.
+    uint32_t EmitToOwner(uint32_t owner, Event e, const void* args);
+
     /// Ends every connection about an object that expired; answers how many.
     uint32_t DropSubject(WXL_Handle subject);
 }

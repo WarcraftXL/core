@@ -84,6 +84,13 @@ target_link_libraries(wxl-net-test PRIVATE WarcraftXL::sdk)
 target_compile_definitions(wxl-net-test PRIVATE ${WXL_DEFS})
 add_test(NAME net COMMAND wxl-net-test)
 
+# --- the device line after a backend's create ----------------------------------------------------
+add_executable(wxl-engine-device-line-test EngineDeviceLineTest.cpp)
+target_include_directories(wxl-engine-device-line-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(wxl-engine-device-line-test PRIVATE WarcraftXL::sdk)
+target_compile_definitions(wxl-engine-device-line-test PRIVATE ${WXL_DEFS})
+add_test(NAME engine-device-line COMMAND wxl-engine-device-line-test)
+
 # --- the event bus ------------------------------------------------------------------------------
 add_executable(wxl-bus-test
     BusTest.cpp
@@ -103,6 +110,20 @@ target_include_directories(wxl-patch-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(wxl-patch-test PRIVATE wxl_common WarcraftXL::sdk)
 target_compile_definitions(wxl-patch-test PRIVATE ${WXL_DEFS})
 add_test(NAME patch COMMAND wxl-patch-test)
+
+# --- device hooks: put back after the runtime writes the device's vtable back (BeginStateBlock); real device -----
+add_executable(wxl-device-hooks-test DeviceHooksTest.cpp)
+target_include_directories(wxl-device-hooks-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(wxl-device-hooks-test PRIVATE d3d9 user32)
+add_test(NAME device-hooks COMMAND wxl-device-hooks-test)
+set_tests_properties(device-hooks PROPERTIES SKIP_RETURN_CODE 77)
+
+# --- the device's teardown: a live object keeps it, d3d9.dll pinned stays mapped ---------------
+add_executable(wxl-device-lifetime-test DeviceLifetimeTest.cpp)
+target_include_directories(wxl-device-lifetime-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(wxl-device-lifetime-test PRIVATE d3d9 user32)
+add_test(NAME device-lifetime COMMAND wxl-device-lifetime-test)
+set_tests_properties(device-lifetime PROPERTIES SKIP_RETURN_CODE 77)
 
 # --- the settings store -------------------------------------------------------------------------
 add_executable(wxl-settings-test

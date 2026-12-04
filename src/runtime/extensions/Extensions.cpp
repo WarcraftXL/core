@@ -2,6 +2,7 @@
 
 #include "runtime/extensions/Extensions.hpp"
 
+#include "client/CGxDevice/FrameHooks.hpp"
 #include "common/Log.hpp"
 #include "engine/events/Event.hpp"
 #include "engine/hook/Hook.hpp"
@@ -137,6 +138,7 @@ namespace wxl::runtime::extensions
 
     bool InstallLoader()
     {
+        owners::OnDisable("last OnDeviceLost", &::wxl::client::frame::ReleaseDisabledOwner);
         owners::OnDisable("subscriptions", &events::DropOwner);
         owners::OnDisable("hooks", &hook::DropOwner, &hook::Resident);
         owners::OnDisable("patches", &patch::DropOwner);

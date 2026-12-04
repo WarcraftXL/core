@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The device seam (wxl.graphics.device): an extension may answer GxDevCreate with its own CGxDevice.
 
+#include "client/CGxDevice/EngineDeviceLine.hpp"
 #include "common/Log.hpp"
 #include "engine/hook/Registry.hpp"
 #include "runtime/HookPoints.hpp"
@@ -113,7 +114,9 @@ namespace
         auto** vtable    = *reinterpret_cast<void***>(device);
         if (reinterpret_cast<DeviceCreateFn>(vtable[off::CGxDeviceD3d::vftable_slot::DeviceCreate])(device, nullptr, wndProc, context))
         {
-            WLOG_INFO("gx-device: %s is the engine device, at %p", g_backendName, device);
+            char line[256];
+            wxl::client::device::EngineDeviceLine(line, sizeof line, g_backendName, vtable, *reinterpret_cast<void***>(device), device);
+            WLOG_INFO("%s", line);
             return device;
         }
 

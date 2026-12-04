@@ -23,6 +23,12 @@
 # what each extension's detours took to enable.
 #WXL_HOOK_FAST_FREEZE=1
 
+# ----------------------------------------------------------------------------- Graphics
+# Pin d3d9.dll once loaded. The client calls FreeLibrary on it when it destroys its device; an object still alive
+# on the device keeps the device and the driver serving it past that, and a driver thread then calls back into an
+# unmapped runtime (a fault at exit). 0: the runtime is unmapped as the client asks.
+#WXL_PIN_D3D9=1
+
 # ----------------------------------------------------------------------------- Storage
 # A log line for every file a provider served or a transform reshaped.
 #WXL_STORAGE_LOGS=0

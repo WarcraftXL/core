@@ -281,6 +281,25 @@ namespace wxl::events
         return dropped;
     }
 
+    uint32_t EmitToOwner(uint32_t owner, Event e, const void* args)
+    {
+        if (e >= Event::Count || owner == owners::kCore) return 0;
+        Bus&                bus = TheBus();
+        std::vector<Entry*> own;
+        for (Entry* entry : bus.buckets[size_t(e)].open)
+            if (!entry->ended && entry->owner == owner) own.push_back(entry);
+        ++bus.walking;
+        for (Entry* entry : own)
+        {
+            const Handler fn   = entry->fn;
+            void*         user = entry->user;
+            owners::Run(owner, Name(e), [&] { fn(user, args); });
+        }
+        --bus.walking;
+        Settle(bus);
+        return uint32_t(own.size());
+    }
+
     uint32_t DropSubject(WXL_Handle subject)
     {
         Bus& bus = TheBus();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Test extension: detours the test's target and counts ticks; the third tick reads through null.
+// Test extension: detours the test's target and counts ticks; the third tick reads through null. Its
+// OnDeviceLost calls are counted too (the last one Disable makes).
 
 #include "wxl/wxl.hpp"
 
@@ -13,6 +14,7 @@ namespace
     struct Ticks
     {
         uint32_t count = 0;
+        uint32_t lost  = 0; ///< OnDeviceLost calls
     };
 
     Hook<TargetFn> g_target;
@@ -43,6 +45,8 @@ class Faulty : public Extension
     {
         if (++g_ticks.count == 3) *g_null = 1;
     }
+
+    void OnDeviceLost(void*, void*) override { ++g_ticks.lost; }
 };
 
 Export<Faulty> extension;
