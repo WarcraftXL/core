@@ -19,7 +19,7 @@ set(WXL_SDK_DIR "" CACHE PATH "wxl-sdk working copy to build with instead of the
 if(WXL_SDK_DIR)
     add_subdirectory("${WXL_SDK_DIR}" wxl-sdk)
 else()
-    find_package(WarcraftXL 1.3 CONFIG REQUIRED)
+    find_package(WarcraftXL 1.2 CONFIG REQUIRED)
 endif()
 
 option(WXL_TESTS "Build the core's tests" ON)

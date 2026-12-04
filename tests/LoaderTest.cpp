@@ -123,15 +123,15 @@ namespace
     void Versions()
     {
         mf::Version v;
-        CHECK(mf::ParseVersion("1.3", v) && v.major == 1 && v.minor == 3);
-        CHECK(mf::ParseVersion("1.3.307", v) && v.major == 1 && v.minor == 3);
+        CHECK(mf::ParseVersion("1.2", v) && v.major == 1 && v.minor == 2);
+        CHECK(mf::ParseVersion("1.2.307", v) && v.major == 1 && v.minor == 2);
         CHECK(mf::ParseVersion("12.0", v) && v.major == 12 && v.minor == 0);
         CHECK(!mf::ParseVersion("1", v));
         CHECK(!mf::ParseVersion("1.", v));
         CHECK(!mf::ParseVersion(".3", v));
-        CHECK(!mf::ParseVersion("1.3.0.0", v));
-        CHECK(!mf::ParseVersion("v1.3", v));
-        CHECK(!mf::ParseVersion("1.3-beta", v));
+        CHECK(!mf::ParseVersion("1.2.0.0", v));
+        CHECK(!mf::ParseVersion("v1.2", v));
+        CHECK(!mf::ParseVersion("1.2-beta", v));
         CHECK(!mf::ParseVersion("", v));
 
         const mf::Version core{ 1, 3 };
@@ -142,20 +142,20 @@ namespace
         CHECK(!mf::Compatible({ 2, 0 }, core));
 
         // permissions.low_level: raw detours.
-        const char* base = R"({ "extension": { "abi": "1.3" } )";
+        const char* base = R"({ "extension": { "abi": "1.2" } )";
         CHECK(!mf::Parse(std::string(base) + "}").lowLevel);
         CHECK(mf::Parse(std::string(base) + R"(, "permissions": { "low_level": true } })").lowLevel);
         CHECK(!mf::Parse(std::string(base) + R"(, "permissions": { "low_level": false } })").lowLevel);
         CHECK(mf::Parse(std::string(base) + R"(, "permissions": { "low_level": 1 } })").status == mf::Status::Invalid);
 
         // extension.load: when the extension loads.
-        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3" } })").stage == mf::Stage::Engine);
-        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "engine" } })").stage == mf::Stage::Engine);
-        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "before-archives" } })").stage
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.2" } })").stage == mf::Stage::Engine);
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.2", "load": "engine" } })").stage == mf::Stage::Engine);
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.2", "load": "before-archives" } })").stage
               == mf::Stage::BeforeArchives);
-        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "startup" } })").stage == mf::Stage::Startup);
-        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": "early" } })").status == mf::Status::Invalid);
-        CHECK(mf::Parse(R"({ "extension": { "abi": "1.3", "load": true } })").status == mf::Status::Invalid);
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.2", "load": "startup" } })").stage == mf::Stage::Startup);
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.2", "load": "early" } })").status == mf::Status::Invalid);
+        CHECK(mf::Parse(R"({ "extension": { "abi": "1.2", "load": true } })").status == mf::Status::Invalid);
 
         CHECK(mf::Core().major == WXL_SDK_VERSION_MAJOR && mf::Core().minor == WXL_SDK_VERSION_MINOR);
     }
@@ -166,9 +166,9 @@ namespace
         CHECK(m.status == mf::Status::Ok && m.abi.major == 1 && m.abi.minor == 1 && m.id == "a\xC3\xA9");
         CHECK(mf::Parse("").status == mf::Status::Invalid);
         CHECK(mf::Parse("[]").status == mf::Status::Invalid);
-        CHECK(mf::Parse("{\"extension\":{\"abi\":1.3}}").status == mf::Status::Invalid);
-        CHECK(mf::Parse("{\"extension\":{\"abi\":\"1.3\"}} x").status == mf::Status::Invalid);
-        CHECK(mf::Parse("{\"extension\":{\"abi\":\"1.3\",}}").status == mf::Status::Invalid);
+        CHECK(mf::Parse("{\"extension\":{\"abi\":1.2}}").status == mf::Status::Invalid);
+        CHECK(mf::Parse("{\"extension\":{\"abi\":\"1.2\"}} x").status == mf::Status::Invalid);
+        CHECK(mf::Parse("{\"extension\":{\"abi\":\"1.2\",}}").status == mf::Status::Invalid);
         CHECK(mf::Read(g_root + "\\no-such-file.json").status == mf::Status::Absent);
 
         // The manifest wxl_add_extension wrote carries this SDK's version.

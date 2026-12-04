@@ -4,7 +4,7 @@
 
 [![License](https://img.shields.io/badge/license-GPLv3-d49a45?style=flat-square&labelColor=0a0a0a)](LICENSE)
 [![Client](https://img.shields.io/badge/client-3.3.5a%20·%2012340-c9ccd1?style=flat-square&labelColor=0a0a0a)](#-install)
-[![SDK](https://img.shields.io/badge/SDK-1.3-d49a45?style=flat-square&labelColor=0a0a0a)](https://github.com/WarcraftXL/wxl-sdk)
+[![SDK](https://img.shields.io/badge/SDK-1.2-d49a45?style=flat-square&labelColor=0a0a0a)](https://github.com/WarcraftXL/wxl-sdk)
 [![Platform](https://img.shields.io/badge/platform-Win32-c9ccd1?style=flat-square&labelColor=0a0a0a)](#-build-from-source)
 
 [Install](#-install) · [Write an extension](#%EF%B8%8F-write-an-extension) · [Build](#-build-from-source) · [Troubleshooting](#-troubleshooting)
@@ -91,7 +91,7 @@ How the runtime works inside, and how to add an event to it: [ARCHITECTURE.md](A
 ## ⚡ Build from source
 
 The client is a 32-bit process: everything builds for Win32, with C++20 and CMake 3.20 or later. The
-core needs the SDK, installed (`find_package(WarcraftXL 1.3)` through `CMAKE_PREFIX_PATH`) or as a
+core needs the SDK, installed (`find_package(WarcraftXL 1.2)` through `CMAKE_PREFIX_PATH`) or as a
 working copy (`-DWXL_SDK_DIR=<wxl-sdk>`).
 
 <details open>

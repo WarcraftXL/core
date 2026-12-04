@@ -4,7 +4,7 @@
 # The test extensions never go into the client folder.
 set(CLIENT_PATH "")
 
-# Built for SDK 1.3 by Export, with the manifest wxl_add_extension writes.
+# Built for the SDK's version by Export, with the manifest wxl_add_extension writes.
 wxl_add_extension(wxl-test-current
     SOURCES extensions/Current.cpp
     VERSION 7.0.1
