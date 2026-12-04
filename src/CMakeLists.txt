@@ -17,7 +17,8 @@ set_target_properties(WarcraftXL PROPERTIES OUTPUT_NAME "WarcraftXL" PREFIX "")
 target_include_directories(WarcraftXL PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/deps/minhook/include")
-target_link_libraries(WarcraftXL PRIVATE WarcraftXL::game wxl_common minhook)
+# comctl32: the progress bar class; shell32: the game's icon for the progress window (wxl.progress).
+target_link_libraries(WarcraftXL PRIVATE WarcraftXL::game wxl_common minhook comctl32 shell32)
 target_compile_definitions(WarcraftXL PRIVATE ${WXL_DEFS})
 source_group(TREE "${CMAKE_SOURCE_DIR}" FILES ${WXL_CORE_SRC})
 

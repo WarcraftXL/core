@@ -7,7 +7,7 @@ runtime: it changes nothing in how the client behaves. It does three things:
 
 - **raises events** at the client's own seams (a frame, a world change, a window message, a file open);
 - **publishes services**, C tables an extension asks for by name (`wxl.storage`, `wxl.objects`,
-  `wxl.settings`, `wxl.profiles`, `wxl.lua`, `wxl.graphics.device`, `wxl.net`);
+  `wxl.settings`, `wxl.profiles`, `wxl.lua`, `wxl.graphics.device`, `wxl.net`, `wxl.progress`);
 - **loads extensions**, one DLL per folder under `Extensions\`, and isolates their faults.
 
 Everything that changes the game is an extension. Extensions are built against the SDK (`wxl-sdk`):
@@ -28,6 +28,7 @@ large-address flag to `Wow.exe`, and nothing else.
 | `src/runtime/objects/` | `wxl.objects`: generational handles over the client's objects |
 | `src/runtime/net/` | `wxl.net`: the server messages past the client's handler table, given to the extensions; client messages through its own send |
 | `src/runtime/settings/` | `wxl.settings`: `Value`, `Ini`, `Store`, `Command` (/wxl), `SettingsService`, `SettingsSets` |
+| `src/runtime/ui/` | `wxl.progress`: a native progress window per call, on its own thread, closed when its extension is disabled |
 | `src/engine/events/` | the event bus |
 | `src/engine/hook/` | detour chains over MinHook (`Hook`), the feature registry (`Registry`) |
 | `src/engine/patch/` | byte patches with their take-back |
@@ -113,7 +114,8 @@ access also checks that the object manager still answers the same pointer for th
 The core's services: `wxl.storage` (`src/engine/storage/StorageService.cpp`), `wxl.objects`
 (`src/runtime/objects/ObjectsService.cpp`), `wxl.settings` (`src/runtime/settings/SettingsService.cpp`),
 `wxl.profiles` (`src/engine/script/Profiles.cpp`), `wxl.lua` (`src/engine/script/LuaApi.cpp`),
-`wxl.graphics.device` (`src/client/CGxDevice/DeviceCreate.cpp`), `wxl.net` (`src/runtime/net/NetService.cpp`).
+`wxl.graphics.device` (`src/client/CGxDevice/DeviceCreate.cpp`), `wxl.net` (`src/runtime/net/NetService.cpp`),
+`wxl.progress` (`src/runtime/ui/ProgressService.cpp`).
 
 ## How an extension is loaded
 
@@ -191,7 +193,7 @@ A new event is a new seam: a detour on a client function that raises a new row o
 
 ## Checks
 
-`ctest` (under wine from Linux): `loader`, `guard`, `hook-freeze`, `objects`, `net`,
+`ctest` (under wine from Linux): `loader`, `guard`, `hook-freeze`, `objects`, `net`, `progress` (skipped when no window can be made),
 `engine-device-line`, `bus`, `patch`, `device-hooks`, `device-lifetime` (both skipped without a
 hardware D3D9 device), `settings`, `storage`, `seams`, `bench`, and `hookpoints-generated` when built
 with an SDK working copy and an atlas checkout (`WXL_ATLAS_DIR`). `bench` prints the

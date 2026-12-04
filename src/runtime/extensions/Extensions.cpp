@@ -18,6 +18,7 @@
 #include "runtime/net/Messages.hpp"
 #include "runtime/objects/Objects.hpp"
 #include "runtime/settings/SettingsService.hpp"
+#include "runtime/ui/ProgressService.hpp"
 #include "wxl/game/Boot.hpp"
 
 #include <windows.h>
@@ -201,6 +202,7 @@ namespace wxl::runtime::extensions
         net::Publish();
         settings::Publish();
         script::profiles::Publish();
+        ui::progress::Publish();
 
         const bool startup = hookpoints::Attach("InitializeGlobal", &InitializeGlobalDetour, &g_origInitializeGlobal,
                                                 kLoaderPriority);

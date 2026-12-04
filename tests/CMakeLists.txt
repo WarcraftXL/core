@@ -84,6 +84,14 @@ target_link_libraries(wxl-net-test PRIVATE WarcraftXL::sdk)
 target_compile_definitions(wxl-net-test PRIVATE ${WXL_DEFS})
 add_test(NAME net COMMAND wxl-net-test)
 
+# --- the progress window: top-left placement, updates, the cancel latch, Close ------------------
+add_executable(wxl-progress-test ProgressTest.cpp "${PROJECT_SOURCE_DIR}/src/runtime/ui/ProgressDialog.cpp")
+target_include_directories(wxl-progress-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(wxl-progress-test PRIVATE WarcraftXL::sdk comctl32 shell32)
+target_compile_definitions(wxl-progress-test PRIVATE ${WXL_DEFS})
+add_test(NAME progress COMMAND wxl-progress-test)
+set_tests_properties(progress PROPERTIES SKIP_RETURN_CODE 77)
+
 # --- the device line after a backend's create ----------------------------------------------------
 add_executable(wxl-engine-device-line-test EngineDeviceLineTest.cpp)
 target_include_directories(wxl-engine-device-line-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
