@@ -107,16 +107,20 @@ ctest --test-dir build -C Release
 </details>
 
 <details>
-<summary><b>Linux</b> (clang-cl or mingw-w64, tests under wine)</summary>
+<summary><b>Linux</b> (llvm-mingw, tests under wine)</summary>
+
+Needs CMake, Ninja, wine for the tests and the patcher, LuaJIT for the hook-point check, and clang for
+32-bit Windows. The simplest is [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases): unpack
+the `ucrt-ubuntu-<version>-x86_64` archive into `~/.local/opt/llvm-mingw` (or point `WXL_MINGW_ROOT` at
+it). Without it, the toolchain retargets the distribution's clang onto its i686 mingw-w64 sysroot.
 
 ```sh
-./build.sh --sdk ../wxl-sdk [--client <client>] [--test] [--autopatch]
+./build.sh [--sdk ../wxl-sdk] [--client <client>] [--test] [--autopatch]
 ```
 
-With a toolchain file for 32-bit Windows: clang-cl with the MSVC CRT and SDK, or
-`cmake/toolchain/mingw-i686.cmake`, used when `CMAKE_TOOLCHAIN_FILE` is not set. The tests are Windows
-programs: set `CMAKE_CROSSCOMPILING_EMULATOR` to a wrapper that runs `wine <exe> <args>` before
-configuring, and ctest runs them through it.
+The SDK's `cmake/toolchain/mingw-i686.cmake` is used unless `CMAKE_TOOLCHAIN_FILE` names another one,
+such as clang-cl with the MSVC CRT and SDK. It runs the tests under wine when wine is installed
+(`CMAKE_CROSSCOMPILING_EMULATOR`).
 </details>
 
 The tests cover the loader, fault isolation, the thread freeze of a detour, objects, the event bus, patches,

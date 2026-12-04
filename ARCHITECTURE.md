@@ -194,7 +194,7 @@ A new event is a new seam: a detour on a client function that raises a new row o
 `ctest` (under wine from Linux): `loader`, `guard`, `hook-freeze`, `objects`, `net`,
 `engine-device-line`, `bus`, `patch`, `device-hooks`, `device-lifetime` (both skipped without a
 hardware D3D9 device), `settings`, `storage`, `seams`, `bench`, and `hookpoints-generated` when built
-with an SDK working copy. `bench` prints the
+with an SDK working copy and an atlas checkout (`WXL_ATLAS_DIR`). `bench` prints the
 cost of one dispatch through the bus, a hook chain, an interceptor, an `On` handler, a signal, an
 `Extension` override, an extension's log line and a walk of the settings, and fails if any of them
 allocates per call. The core's floats are SSE2 (the SDK's targets

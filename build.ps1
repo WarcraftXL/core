@@ -11,7 +11,7 @@
     Client folder the DLL and the patcher are copied into after each build; kept in the CMake cache.
 
 .PARAMETER SdkPath
-    wxl-sdk working copy. Default: ..\wxl-sdk when it exists, else the installed package (CMAKE_PREFIX_PATH).
+    wxl-sdk working copy. Default: ..\wxl-sdk or ..\sdk when one exists, else the installed package (CMAKE_PREFIX_PATH).
 
 .PARAMETER Clean
     Deletes the build folder first.
@@ -60,8 +60,10 @@ if ($ClientPath -and -not (Test-Path $ClientPath)) {
 }
 
 if (-not $SdkPath) {
-    $sibling = Join-Path (Split-Path $root -Parent) "wxl-sdk"
-    if (Test-Path (Join-Path $sibling "CMakeLists.txt")) { $SdkPath = $sibling }
+    foreach ($name in "wxl-sdk", "sdk") {
+        $sibling = Join-Path (Split-Path $root -Parent) $name
+        if (Test-Path (Join-Path $sibling "CMakeLists.txt")) { $SdkPath = $sibling; break }
+    }
 }
 
 Write-Host "Project : $root"
