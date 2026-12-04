@@ -109,11 +109,22 @@ int main()
     CHECK(SUCCEEDED(device->BeginStateBlock()));
     device->SetTexture(12, nullptr);
     CHECK(SUCCEEDED(device->EndStateBlock(&block)) && block);
-    CHECK(Table(device)[16] != reset.detour && Table(device)[17] != present.detour);
-    Frame(device);
-    // A state block still alive makes the Reset fail, as any default-pool resource does: what every extension
-    // releases on OnDeviceLost, which this Reset would not have raised.
-    CHECK(FAILED(device->Reset(&pp)));
+    const bool rewritten = Table(device)[16] != reset.detour && Table(device)[17] != present.detour;
+    if (rewritten)
+    {
+        Frame(device);
+        // A state block still alive makes the Reset fail, as any default-pool resource does: what every
+        // extension releases on OnDeviceLost, which this Reset would not have raised.
+        CHECK(FAILED(device->Reset(&pp)));
+    }
+    else
+    {
+        // A runtime that keeps the vtable (wine's): its write is made here, the rest of the test applies.
+        std::printf("     the runtime keeps the vtable after a state block: its write is simulated\n");
+        CHECK(wxl::mem::SwapPointer(&Table(device)[16], *reset.original, nullptr));
+        CHECK(wxl::mem::SwapPointer(&Table(device)[17], *present.original, nullptr));
+        Frame(device);
+    }
     if (block) block->Release();
     CHECK(SUCCEEDED(device->Reset(&pp)));
     CHECK(g_presents == 1 && g_resets == 1); // neither went through the detours

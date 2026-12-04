@@ -39,15 +39,21 @@ namespace harness
         }
         void __cdecl FakeFrameTime(float, uint32_t) {}
 
-        /// A client global, made in this process at its own address.
+        /// The client's data range, as Wow.exe holds it: this test is linked at the client's image base
+        /// without relocation (tests/CMakeLists.txt), so this array covers the client globals the seams read.
+        alignas(4096) char g_clientData[0x00800000];
+
+        bool InClientData(uintptr_t address)
+        {
+            const auto begin = reinterpret_cast<uintptr_t>(g_clientData);
+            return address >= begin && address + sizeof(int32_t) <= begin + sizeof g_clientData;
+        }
+
+        const bool g_globalsMade = InClientData(off::s_mapId) && InClientData(off::s_gameInitialized);
+
         bool SetGlobal(uintptr_t address, int32_t value)
         {
-            const uintptr_t page = address & ~uintptr_t(0xFFF);
-            MEMORY_BASIC_INFORMATION info{};
-            VirtualQuery(reinterpret_cast<void*>(page), &info, sizeof info);
-            if (info.State != MEM_COMMIT &&
-                !VirtualAlloc(reinterpret_cast<void*>(page), 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE))
-                return false;
+            if (!g_globalsMade) return false;
             *reinterpret_cast<int32_t*>(address) = value;
             return true;
         }
@@ -57,6 +63,13 @@ namespace harness
 
     void CheckWorld()
     {
+        if (!g_globalsMade)
+        {
+            std::printf("FAIL the client globals are outside this test's image (%p): world not checked\n",
+                        static_cast<void*>(g_clientData));
+            ++harness::g_failures;
+            return;
+        }
         CHECK(SetMapId(571));
         Recorder<ev::WorldEnterArgs> enters;
         Recorder<ev::WorldLeaveArgs> leaves;

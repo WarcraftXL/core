@@ -33,8 +33,6 @@ namespace wxl::runtime::owners
             Kept        kept;
         };
 
-        constexpr DWORD  kCppException = 0xE06D7363;
-
         /// A fixed table: another thread reading it never sees it move.
         constexpr Id     kMaxOwners = 256;
         Owner*           g_owners[kMaxOwners] = {};
@@ -85,7 +83,7 @@ namespace wxl::runtime::owners
             case EXCEPTION_INT_DIVIDE_BY_ZERO: std::snprintf(out, capacity, "a division by zero at %s", where); return;
             case EXCEPTION_ILLEGAL_INSTRUCTION: std::snprintf(out, capacity, "an illegal instruction at %s", where); return;
             case EXCEPTION_STACK_OVERFLOW: std::snprintf(out, capacity, "a stack overflow at %s", where); return;
-            case kCppException: std::snprintf(out, capacity, "a C++ exception nothing caught, thrown at %s", where); return;
+            case seh::kCppException: std::snprintf(out, capacity, "a C++ exception nothing caught, thrown at %s", where); return;
             default: std::snprintf(out, capacity, "exception 0x%08X at %s", unsigned(fault.code), where); return;
             }
         }
