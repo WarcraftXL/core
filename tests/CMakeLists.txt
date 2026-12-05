@@ -156,6 +156,18 @@ target_link_libraries(wxl-storage-test PRIVATE WarcraftXL::sdk)
 target_compile_definitions(wxl-storage-test PRIVATE ${WXL_DEFS})
 add_test(NAME storage COMMAND wxl-storage-test)
 
+# --- the patch folders' listing on a real tree: names present and absent, changes seen, several threads ---
+add_executable(wxl-folder-index-test FolderIndexTest.cpp "${PROJECT_SOURCE_DIR}/src/runtime/archives/FolderIndex.cpp")
+target_include_directories(wxl-folder-index-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_compile_definitions(wxl-folder-index-test PRIVATE ${WXL_DEFS})
+add_test(NAME folder-index COMMAND wxl-folder-index-test)
+
+# --- the patch archive limit: the handle table's cap, the alternate locales, the list cut in the client's order ---
+add_executable(wxl-patch-archive-limit-test PatchArchiveLimitTest.cpp)
+target_include_directories(wxl-patch-archive-limit-test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_compile_definitions(wxl-patch-archive-limit-test PRIVATE ${WXL_DEFS})
+add_test(NAME patch-archive-limit COMMAND wxl-patch-archive-limit-test)
+
 # --- bench: dispatch through the bus, hook chains, interceptors, signals, the settings walk; no allocation ---
 add_executable(wxl-bench
     Bench.cpp

@@ -33,6 +33,22 @@
 # A log line for every file a provider served or a transform reshaped.
 #WXL_STORAGE_LOGS=0
 
+# ----------------------------------------------------------------------------- Archives
+# A required archive the client cannot open is skipped (the client logs it and goes on) instead of closing the client.
+#WXL_REQUIRED_ARCHIVES=1
+# The expansion content flag is set once the archives are mounted.
+#WXL_EXPANSION_CONTENT=1
+# The patch scan also finds patch-<name>.MPQ and patch-<locale>-<name>.MPQ, a name of any length, a folder of loose
+# files as well as an archive. 0: one character after the dash, as the client has it.
+#WXL_PATCH_ARCHIVES=1
+# The patch list is cut to what the client's archive handle table holds (36 patches without alternate.MPQ nor
+# streaming): the patches of highest priority are left out, each named in the log. 0: the client's own list, whose
+# handles past the table are written on the heap.
+#WXL_PATCH_ARCHIVE_LIMIT=1
+# A file asked of a patch folder is looked up first in the folder's listing: a folder without the file is not probed
+# on disk. 0: the probes are counted and timed only.
+#WXL_PATCH_FOLDER_INDEX=1
+
 # ----------------------------------------------------------------------------- Profiles
 # The settings profile loaded at start (WTF\WarcraftXL\profiles\<name>.cfg).
 #WXL_PROFILE=
