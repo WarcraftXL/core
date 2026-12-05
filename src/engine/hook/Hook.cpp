@@ -69,7 +69,8 @@ namespace wxl::hook
             std::vector<Link> links;
             void*             trampoline; ///< valid once patched
             Thunk*            thunk;      ///< made at patch time
-            bool              patched;
+            bool              patched;    ///< MinHook holds the hook and its trampoline (Install)
+            bool              enabled;    ///< the jump is written in the function (EnableAll)
         };
 
         /// A deque: a Chain* stays valid while chains are added.
@@ -89,7 +90,7 @@ namespace wxl::hook
         Chain& ChainFor(void* target)
         {
             if (Chain* existing = FindChain(target)) return *existing;
-            Chains().push_back(Chain{target, {}, nullptr, nullptr, false});
+            Chains().push_back(Chain{target, {}, nullptr, nullptr, false, false});
             return Chains().back();
         }
 
@@ -106,28 +107,26 @@ namespace wxl::hook
             chain.thunk->target = count ? chain.links.front().detour : chain.trampoline;
         }
 
-        /// Hands the thunk to MinHook and closes the chain on the returned trampoline.
-        bool Patch(Chain& chain)
+        /// Hands the thunk to MinHook and closes the chain on the returned trampoline. MinHook copies the function's
+        /// first instructions into the trampoline and writes nothing in the function: the jump waits for EnableAll.
+        bool Patch(Chain& chain, const char* name)
         {
             if (chain.patched) return true;
 
-            chain.thunk = NewThunk();
+            if (!chain.thunk) chain.thunk = NewThunk();
             if (!chain.thunk)
             {
-                WLOG_ERROR("hook: no memory for the head of @0x%p", chain.target);
+                WLOG_ERROR("hook: no memory for the head of '%s' @0x%p", name, chain.target);
                 return false;
             }
             const MH_STATUS status = MH_CreateHook(chain.target, chain.thunk, &chain.trampoline);
             if (status != MH_OK)
             {
-                for (const Link& link : chain.links)
-                    WLOG_ERROR("hook: create '%s' @0x%p failed (%s)", link.name, chain.target,
-                               MH_StatusToString(status));
+                WLOG_ERROR("hook: create '%s' @0x%p failed (%s)", name, chain.target, MH_StatusToString(status));
                 return false;
             }
 
             chain.patched = true;
-            Relink(chain);
             return true;
         }
 
@@ -199,6 +198,9 @@ namespace wxl::hook
             return false;
         }
         Chain& chain = ChainFor(target);
+        // The trampoline is made now: a detour's original leads to the function from its attach on, before the
+        // jump is written. Until EnableAll, a call through it runs the function's own code.
+        if (!Patch(chain, name)) return false;
 
         auto at = chain.links.end();
         while (at != chain.links.begin() && std::prev(at)->priority > priority) --at;
@@ -240,15 +242,10 @@ namespace wxl::hook
     {
         const int64_t start      = Ticks();
         uint32_t      patchedNow = 0;
-        bool          patched    = true;
-        for (Chain& chain : Chains())
-        {
-            if (chain.links.empty() || chain.patched) continue;
-            if (Patch(chain)) ++patchedNow;
-            else patched = false;
-        }
+        for (const Chain& chain : Chains())
+            if (!chain.links.empty() && chain.patched && !chain.enabled) ++patchedNow;
 
-        // MinHook freezes the threads only when a hook is not enabled yet: one made just above.
+        // MinHook freezes the threads only when a hook is not enabled yet: one made since the last pass.
         MH_STATUS status = MH_EnableHook(MH_ALL_HOOKS);
         ++g_cost.passes;
         g_cost.patched += patchedNow;
@@ -261,7 +258,9 @@ namespace wxl::hook
             WLOG_ERROR("hook: enable all failed (%s)", MH_StatusToString(status));
             return false;
         }
-        return patched;
+        for (Chain& chain : Chains())
+            if (chain.patched) chain.enabled = true;
+        return true;
     }
 
     Cost Costs() { return g_cost; }

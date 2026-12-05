@@ -70,6 +70,16 @@ target_link_libraries(wxl-hook-freeze-test PRIVATE wxl_common WarcraftXL::sdk mi
 target_compile_definitions(wxl-hook-freeze-test PRIVATE ${WXL_DEFS})
 add_test(NAME hook-freeze COMMAND wxl-hook-freeze-test)
 
+# --- a detour's original from its attach on, before the jump is written --------------------------
+add_executable(wxl-hook-link-test
+    HookLinkTest.cpp
+    "${PROJECT_SOURCE_DIR}/src/engine/hook/Hook.cpp"
+    "${PROJECT_SOURCE_DIR}/src/runtime/Owners.cpp")
+target_include_directories(wxl-hook-link-test PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PROJECT_SOURCE_DIR}/deps/minhook/include")
+target_link_libraries(wxl-hook-link-test PRIVATE wxl_common WarcraftXL::sdk minhook)
+target_compile_definitions(wxl-hook-link-test PRIVATE ${WXL_DEFS})
+add_test(NAME hook-link COMMAND wxl-hook-link-test)
+
 # --- the objects table over a fake object manager ----------------------------------------------
 add_executable(wxl-objects-test ObjectsTest.cpp "${PROJECT_SOURCE_DIR}/src/runtime/objects/Objects.cpp")
 target_include_directories(wxl-objects-test PRIVATE "${PROJECT_SOURCE_DIR}/src")

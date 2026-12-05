@@ -21,8 +21,9 @@ namespace wxl::hook
     /// when the system lacks it.
     bool SetFastFreeze(bool fast);
 
-    /// Registers a detour in its target's chain; `*original` is kept pointing at the next link. The
-    /// address is patched at EnableAll, so a bad one is reported there. A resident link stays when its owner is
+    /// Registers a detour in its target's chain; `*original` is kept pointing at the next link, the
+    /// function's trampoline from this call on. A target MinHook cannot hook is refused here; the jump
+    /// itself is written at EnableAll. A resident link stays when its owner is
     /// dropped, and the module holding its detour is pinned in the process.
     bool Install(const char* name, void* target, void* detour, void** original, int priority = kDefaultPriority,
                  bool resident = false);
@@ -33,7 +34,7 @@ namespace wxl::hook
         return Install(name, reinterpret_cast<void*>(target), detour, original, priority, resident);
     }
 
-    /// Patches every chain registered since the last call and enables them all.
+    /// Writes the jump of every chain registered since the last call.
     bool EnableAll();
 
     /// What the detours cost since the start.
